@@ -40,10 +40,16 @@ are not either.
 
 ## Settings
 `C:\XNETFTP.INF`, a text file created at the first start: `ON`, `KEEP`, `NUMBER`, `DHCP`, `IP`,
-`MASK`, `GATEWAY`, `NAME`, `USER`, `PASS`, `PORT`, `FLOPPIES`, `MAC`. With an
+`MASK`, `GATEWAY`, `NAME`, `USER`, `PASS`, `PORT`, `FLOPPIES`, `MAC`, `NTP`,
+`NTPSERVER`, `TZ`, `DST`. With an
 empty `USER`, anyone on the network can log in; the username and the password can
 also be typed in the window. FTP sends the password in clear
 text: keep it inside your home network.
+
+With `NTP=1` (or the box in the window) the Atari clock is set from a time
+server some seconds after the network is up, then every 6 hours. `TZ` is the
+local time minus UTC in minutes (60 for Paris), `DST` the summer time rule
+(`EU`, `US` or `NONE`).
 
 ## What is inside
 - `src/` — portable code: Ethernet, ARP, IPv4, ICMP echo, UDP, DHCP client,

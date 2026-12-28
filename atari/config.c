@@ -18,6 +18,9 @@ void config_defaults(struct settings *s)
   s->net.gw   = IP4(192, 168, 1, 1);
   strcpy(s->net.hostname, "FALCON");
   s->ftp.port = 21;
+  strcpy(s->ntp.server, "pool.ntp.org");
+  s->ntp.tz = 60;
+  s->ntp.dst = DST_EU;
 }
 
 static int up(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
@@ -68,6 +71,19 @@ static void set(struct settings *s, const char *k, const char *v)
   else if (!strcmp(k, "USER"))     copy(s->ftp.user, v, sizeof(s->ftp.user));
   else if (!strcmp(k, "PASS"))     copy(s->ftp.pass, v, sizeof(s->ftp.pass));
   else if (!strcmp(k, "FLOPPIES")) s->ftp.floppies = *v == '1';
+  else if (!strcmp(k, "NTP"))      s->ntp.on = *v == '1';
+  else if (!strcmp(k, "NTPSERVER")) copy(s->ntp.server, v, sizeof(s->ntp.server));
+  else if (!strcmp(k, "TZ")) {
+    int neg = *p == '-';
+    unsigned long n;
+    if (*p == '-' || *p == '+') p++;
+    n = num(&p);
+    if (n <= 14 * 60) s->ntp.tz = neg ? -(int)n : (int)n;
+  } else if (!strcmp(k, "DST")) {
+    if (up(*v) == 'E') s->ntp.dst = DST_EU;
+    else if (up(*v) == 'U') s->ntp.dst = DST_US;
+    else s->ntp.dst = DST_NONE;
+  }
   else if (!strcmp(k, "PORT")) {
     unsigned long n = num(&p);
     if (n > 0 && n < 50000) s->ftp.port = (uint16_t)n;
@@ -137,6 +153,10 @@ int config_save(const struct settings *s, const char *path)
                s->ftp.user, s->ftp.pass);
   o += sprintf(o, "PORT=%u\r\n", (unsigned)s->ftp.port);
   o += sprintf(o, "# FLOPPIES=1: show A: and B: too\r\nFLOPPIES=%d\r\n", s->ftp.floppies);
+  o += sprintf(o, "# NTP=1: set the clock from the network. TZ: local time - UTC in minutes\r\n"
+                  "# DST: summer time rule, EU, US or NONE\r\nNTP=%d\r\nNTPSERVER=%s\r\nTZ=%d\r\nDST=%s\r\n",
+               s->ntp.on, s->ntp.server, s->ntp.tz,
+               s->ntp.dst == DST_EU ? "EU" : s->ntp.dst == DST_US ? "US" : "NONE");
   if (s->have_mac)
     o += sprintf(o, "MAC=%02x:%02x:%02x:%02x:%02x:%02x\r\n", m[0], m[1], m[2], m[3], m[4], m[5]);
   n = (long)(o - text);

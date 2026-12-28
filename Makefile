@@ -9,7 +9,7 @@ CFLAGS = -m68000 -O2 -std=gnu99 -fomit-frame-pointer -fno-builtin \
          -fleading-underscore -Wa,--register-prefix-optional \
          -Wall -Wextra -Wno-unused-parameter -nostdlib -I$(LIBCMINI)/include
 OBJS = $(addprefix build/, acc.o accgem.o config.o nic_ne.o fs_tos.o crit.o ne_io.o fast.o \
-         net.o tcp.o dhcp.o ftpd.o)
+         net.o tcp.o dhcp.o ftpd.o sntp.o)
 TEXTS = atari/help_en.h atari/license_text.h
 
 build/XNETFTP.ACC: $(OBJS)

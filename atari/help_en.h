@@ -24,6 +24,7 @@ static const char *const help_en[] = {
   "    Without a username, anyone can log in.",
   "  [X] Keep network on in programs    see GOOD TO KNOW",
   "  [X] Long names: add ~1 if existing    see LONG NAMES",
+  "  [X] Set the clock (NTP)               see CLOCK",
   "  If the network is on, it starts again at the next boot.",
   "",
   "FILEZILLA (on the PC)",
@@ -58,6 +59,19 @@ static const char *const help_en[] = {
   "    PORT=21        FTP port",
   "    FLOPPIES=0     1 = show A: and B: too",
   "    MAC=           Ethernet address, if the card has none",
+  "    NTP=0          1 = set the clock from the network, see CLOCK",
+  "    NTPSERVER=pool.ntp.org   time server (name or address)",
+  "    TZ=60          local time - UTC in minutes (60: Paris, -300: New",
+  "    York)",
+  "    DST=EU         summer time: EU, US or NONE",
+  "",
+  "CLOCK",
+  "  [X] Set the clock (NTP): about 10 seconds after the network is up,",
+  "  the Atari clock is set from a time server, then every 6 hours. After",
+  "  a failure it tries again 10 minutes later. The window shows the time",
+  "  of the last setting. The server name is found with the DNS server",
+  "  given by DHCP (the gateway with a static address).",
+  "  Set TZ and DST for your country in XNETFTP.INF.",
   "",
   "GOOD TO KNOW",
   "  - The network stops by itself when you start a program, and starts",
@@ -77,4 +91,4 @@ static const char *const help_en[] = {
   "",
   "",
 };
-#define HELP_EN_LINES 73
+#define HELP_EN_LINES 87

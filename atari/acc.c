@@ -25,13 +25,14 @@
 
 #define WIN_KIND  (NAME|CLOSER|MOVER)
 #define COLS 36
-#define ROWS 11
+#define ROWS 12
 #define USER_ROW 3
 #define PASS_ROW 4
 #define INFO_ROW 5
 #define OPT_ROW 8
 #define NUM_ROW 9
-#define BTN_ROW 10
+#define NTP_ROW 10
+#define BTN_ROW 11
 
 #define TICK_IDLE   20       /* ms between two looks at the card        */
 #define SLICE_MS    40       /* longest time given to the network       */
@@ -50,7 +51,8 @@ enum { ERR_NONE, ERR_CARD, ERR_MINT, ERR_STIK };
 enum {
   S_TITLE, S_NET, S_ON, S_OFF, S_PAUSED, S_IP_NONE, S_IP_WAIT, S_IP, S_STATIC, S_LOGIN,
   S_FREE, S_ACCOUNT, S_USER, S_PASS, S_CLIENTS, S_ERR_CARD, S_ERR_MINT, S_ERR_STIK,
-  S_BTN_ON, S_BTN_OFF, S_BTN_MODE, S_KEEP, S_NUMBER, S_NOWIN, S_LIC_TITLE, S_SAVE, S_COUNT
+  S_BTN_ON, S_BTN_OFF, S_BTN_MODE, S_KEEP, S_NUMBER, S_NOWIN, S_LIC_TITLE, S_SAVE,
+  S_NTP, S_NTP_WAIT, S_NTP_FAIL, S_COUNT
 };
 static const char *const texts[S_COUNT] = {
   "  XNETFTP (network) ", "Network: %s", "ON", "OFF", "OFF while a program runs", "IP     : -",
@@ -59,7 +61,8 @@ static const char *const texts[S_COUNT] = {
   "Error: NetUSBee not found", "Error: not under MiNT", "Error: STiK/STinG is loaded",
   "  Activate  ", " Deactivate ", "[DHCP/Static]", "[%c] Keep network on in programs", "[%c] Long names: add ~1 if existing",
   "[3][XNETFTP:|no window available][ OK ]", " XNETFTP - Help / About / Licences ",
-  "[1][XNETFTP:|cannot write XNETFTP.INF][ OK ]"
+  "[1][XNETFTP:|cannot write XNETFTP.INF][ OK ]",
+  "[%c] Set the clock (NTP)%s", " - waiting", " - failed"
 };
 #define T(id) (texts[id])
 
@@ -150,13 +153,14 @@ static long net_start(void)
   if (nic_open(nc.mac, cpu_type)) return ERR_CARD;
   net_init(&nc);
   ftpd_start(&cfg.ftp);
+  sntp_start(&cfg.ntp);
   active = 1;
   return ERR_NONE;
 }
 
 static long net_stop(void)
 {
-  if (active) { ftpd_stop(); dhcp_stop(); nic_close(); }
+  if (active) { sntp_stop(); ftpd_stop(); dhcp_stop(); nic_close(); }
   active = 0;
   return 0;
 }
@@ -172,6 +176,7 @@ static long net_step(void)
   do {
     net_poll();
     net_timers();
+    sntp_timers();
     ftpd_poll();
     now = sys_ms();
     if (net.rx_frames != seen) { seen = net.rx_frames; last_rx = now; }
@@ -184,6 +189,25 @@ static long net_step(void)
     rate_ms = now; rate_bytes = fs_now.total;
   }
   return fs_now.sessions && now - last_rx < BUSY_MS;
+}
+
+/* sntp.c found the time: GEMDOS clock, and the hardware clock too */
+void sys_set_clock(const struct sntp_tm *tm)
+{
+  unsigned short d, t;
+  if (tm->year < 1980 || tm->year > 2107) return;
+  d = (unsigned short)(((tm->year - 1980) << 9) | (tm->mon << 5) | tm->day);
+  t = (unsigned short)((tm->hour << 11) | (tm->min << 5) | (tm->sec >> 1));
+  Tsetdate(d);
+  Tsettime(t);
+  Settime(((unsigned long)d << 16) | t);
+}
+
+static long ntp_restart(void)
+{
+  sntp_stop();
+  sntp_start(&cfg.ntp);
+  return 0;
 }
 
 static void set_home(BASEPAGE *front)
@@ -234,6 +258,16 @@ static void build_rows(void)
   field_row(PASS_ROW, T(S_PASS));
   sprintf(rows[OPT_ROW], T(S_KEEP), cfg.keep ? 'X' : ' ');
   sprintf(rows[NUM_ROW], T(S_NUMBER), cfg.ftp.number ? 'X' : ' ');
+  {
+    struct sntp_status ns;
+    char when[12] = "";
+    sntp_status(&ns);
+    if (active && cfg.ntp.on) {
+      if (ns.state == SNTP_OK) sprintf(when, " - %02d:%02d", ns.hour, ns.min);
+      else strcpy(when, T(ns.state == SNTP_FAILED ? S_NTP_FAIL : S_NTP_WAIT));
+    }
+    sprintf(rows[NTP_ROW], T(S_NTP), cfg.ntp.on ? 'X' : ' ', when);
+  }
   sprintf(rows[BTN_ROW], "[%s] %s [?]", active ? T(S_BTN_OFF) : T(S_BTN_ON), T(S_BTN_MODE));
 }
 
@@ -576,7 +610,7 @@ static void handle_click(short mx, short my)
   if (mx < x || my < y || mx >= x + w || my >= y + h) return;
   col = (mx - x - char_w / 2) / char_w;
   row = (my - y - 2) / char_h;
-  if (row != BTN_ROW && (col < 0 || (row != OPT_ROW && row != NUM_ROW && row != USER_ROW && row != PASS_ROW) ||
+  if (row != BTN_ROW && (col < 0 || (row != OPT_ROW && row != NUM_ROW && row != NTP_ROW && row != USER_ROW && row != PASS_ROW) ||
                          col >= (int)strlen(rows[row]))) { end_edit(0); refresh(1); return; }
   /* act once, when the button is released */
   evnt_multi(MU_BUTTON, 1, 1, 0, 0, b, &d[0], &d[1], &d[2], &d[3], &d[4], &d[5]);
@@ -584,6 +618,10 @@ static void handle_click(short mx, short my)
   end_edit(0);
   if (row == OPT_ROW) {
     cfg.keep = !cfg.keep;
+    save();
+  } else if (row == NTP_ROW) {
+    cfg.ntp.on = !cfg.ntp.on;
+    if (active) run_super(ntp_restart);
     save();
   } else if (row == NUM_ROW) {
     cfg.ftp.number = !cfg.ftp.number;

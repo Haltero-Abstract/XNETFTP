@@ -67,6 +67,7 @@ struct net_config {
 struct net_state {
   struct net_config cfg;
   ip4_t    ip, mask, gw;  /* the address in use (0 while DHCP works)       */
+  ip4_t    dns;           /* DNS server given by DHCP (0: none)            */
   int      up;            /* 1 once an address is set                      */
   uint32_t rx_frames, tx_frames, rx_dropped;
 };

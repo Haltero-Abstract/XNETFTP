@@ -42,7 +42,7 @@ static void send_msg(uint8_t type)
     *o++ = 50; *o++ = 4; put32(o, offered); o += 4;
     *o++ = 54; *o++ = 4; put32(o, server); o += 4;
   }
-  *o++ = 55; *o++ = 4; *o++ = 1; *o++ = 3; *o++ = 51; *o++ = 58;
+  *o++ = 55; *o++ = 5; *o++ = 1; *o++ = 3; *o++ = 6; *o++ = 51; *o++ = 58;
   *o++ = 255;
   n = (unsigned)(o - d);
   if (n < 300) n = 300;
@@ -64,7 +64,7 @@ static void input(ip4_t src, uint16_t sport, const uint8_t *d, unsigned len)
 {
   const uint8_t *o, *end;
   uint8_t type = 0;
-  ip4_t mask = 0, router = 0, sid = 0;
+  ip4_t mask = 0, router = 0, sid = 0, dns = 0;
   uint32_t lease = 0, t1 = 0;
   (void)src;
   if (sport != SERVER_PORT || len < 240 || d[0] != 2) return;
@@ -80,6 +80,7 @@ static void input(ip4_t src, uint16_t sport, const uint8_t *d, unsigned len)
     case 53: if (l >= 1) type = o[0]; break;
     case 1:  if (l >= 4) mask = get32(o); break;
     case 3:  if (l >= 4) router = get32(o); break;
+    case 6:  if (l >= 4) dns = get32(o); break;
     case 51: if (l >= 4) lease = get32(o); break;
     case 54: if (l >= 4) sid = get32(o); break;
     case 58: if (l >= 4) t1 = get32(o); break;
@@ -97,6 +98,7 @@ static void input(ip4_t src, uint16_t sport, const uint8_t *d, unsigned len)
     net.ip = get32(d + 16);
     net.mask = mask ? mask : 0xffffff00UL;
     net.gw = router;
+    net.dns = dns;
     net.up = 1;
     if (sid) server = sid;
     if (lease == 0 || lease > 7UL * 24 * 3600) lease = 7UL * 24 * 3600;
